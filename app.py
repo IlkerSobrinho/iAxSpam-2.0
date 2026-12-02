@@ -64,9 +64,14 @@ def _bars(probs: dict[str, float]) -> str:
     return out
 
 
+MAX_INPUT_CHARS = 20_000
+
+
 def render(text: str) -> str:
     if not text or not text.strip():
         return "<div class='glass hint'>🛡️ Cole uma mensagem ou URL e clique em <b>Analisar</b>.</div>"
+    if len(text) > MAX_INPUT_CHARS:
+        return f"<div class='glass hint'>⚠️ Entrada muito grande ({len(text)} caracteres). Limite máximo: {MAX_INPUT_CHARS} caracteres.</div>"
     a = analyze(text)
     c = COLORS[a.label]
     rcolor = "#22c55e" if a.risk < 25 else "#f59e0b" if a.risk < 50 else "#f97316" if a.risk < 75 else "#ef4444"
@@ -121,6 +126,6 @@ def build() -> gr.Blocks:
 
 if __name__ == "__main__":
     try:
-        build().launch(css=CSS, theme=gr.themes.Base(primary_hue="indigo", neutral_hue="slate"))
+        build().launch(server_name="127.0.0.1", css=CSS, theme=gr.themes.Base(primary_hue="indigo", neutral_hue="slate"))
     except TypeError:  # Gradio < 6: css/theme ficam no Blocks
         raise

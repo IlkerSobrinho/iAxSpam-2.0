@@ -1,6 +1,7 @@
 """Treino, avaliação e persistência do classificador (TF-IDF palavra+char + features + ensemble)."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from .features import normalize, numeric_features
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "dataset_cyber.csv"
 MODEL_PATH = ROOT / "models" / "iaxspam.joblib"
+MODEL_HASH_PATH = ROOT / "models" / "iaxspam.sha256"
 METRICS_PATH = ROOT / "models" / "metrics.json"
 LABELS = ["Legitimo", "Phishing", "Spam"]
 
@@ -85,11 +87,25 @@ def train(path: Path = DATA) -> dict:
     clf = make_classifier().fit(v.fit_transform(X_txt), y)
     MODEL_PATH.parent.mkdir(exist_ok=True)
     joblib.dump({"vectorizer": v, "model": clf}, MODEL_PATH)
+    MODEL_HASH_PATH.write_text(_file_sha256(MODEL_PATH), encoding="utf-8")
     METRICS_PATH.write_text(json.dumps(metrics, indent=2, ensure_ascii=False), encoding="utf-8")
     return metrics
+
+
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def load_model():
     if not MODEL_PATH.exists():
         train()
+    if MODEL_HASH_PATH.exists():
+        expected = MODEL_HASH_PATH.read_text(encoding="utf-8").strip()
+        actual = _file_sha256(MODEL_PATH)
+        if actual != expected:
+            raise ValueError("Falha de integridade SHA-256 no arquivo de modelo. Reexecute 'python train.py'.")
     return joblib.load(MODEL_PATH)
